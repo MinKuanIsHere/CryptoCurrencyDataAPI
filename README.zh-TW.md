@@ -20,6 +20,7 @@
 - 所有價格資料來自第三方 API（Bitfinex 等），不保證即時性、準確性或完整性。
 - 使用者須自行承擔依據本專案資訊做出任何決策的風險。
 - 專案維護者不對資料錯誤、API 中斷或任何損失負責。
+- 本專案與 Bitfinex 沒有官方合作關係，亦非 Bitfinex 官方產品。
 
 ## Dashboard
 線上展示：https://minkuanishere.github.io/CryptoCurrencyDataAPI/dashboard.html

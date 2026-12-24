@@ -20,6 +20,7 @@ This is a personal student project for practice and learning. It is not for comm
 - All price data comes from third-party APIs (such as Bitfinex). It is not guaranteed to be timely, accurate, or complete.
 - You bear all risk for any decision you make based on information from this project.
 - The project maintainers are not liable for data errors, API outages, or any losses.
+- This project is not affiliated with or endorsed by Bitfinex, and is not an official Bitfinex product.
 
 ## Dashboard
 Live demo: https://minkuanishere.github.io/CryptoCurrencyDataAPI/dashboard.html
