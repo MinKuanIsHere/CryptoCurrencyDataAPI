@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<html lang="zh-Hant">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Bitfinex 行情 Dashboard</title>
+<title>Bitfinex Market Dashboard</title>
 <script src="https://cdn.jsdelivr.net/npm/lightweight-charts@5.4.0/dist/lightweight-charts.standalone.production.js"
         integrity="sha384-oqMcaI4Wk8y8LxBb5ZeIshGgv++WObZxJFlX2Q4YR6G15wDLNptTLuNelkiGmQzX"
         crossorigin="anonymous"></script>
@@ -41,7 +41,9 @@
     color: var(--text);
     font: 14px/1.5 system-ui, "Noto Sans TC", "Microsoft JhengHei", sans-serif;
   }
-  h1 { font-size: 18px; margin: 0 0 12px; }
+  :lang(ja) body { font-family: system-ui, "Noto Sans JP", "Yu Gothic", sans-serif; }
+  header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; margin-bottom: 12px; }
+  h1 { font-size: 18px; margin: 0; }
   .controls, .stats { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
   .controls { margin-bottom: 16px; }
   select, button {
@@ -87,6 +89,7 @@
   th, td { padding: 4px 8px; text-align: right; border-bottom: 1px solid var(--grid); white-space: nowrap; }
   th:first-child, td:first-child { text-align: left; }
   .note { color: var(--muted); font-size: 12px; }
+  footer { margin-top: 24px; }
   .export { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-top: 16px; }
   .export input {
     font: inherit;
@@ -100,61 +103,188 @@
 </style>
 </head>
 <body>
-<h1>Bitfinex 行情 Dashboard</h1>
+<header>
+  <h1 data-i18n="title">Bitfinex Market Dashboard</h1>
+  <select id="language" data-i18n-label="language" aria-label="Language">
+    <option value="en" lang="en" selected>English</option>
+    <option value="zh-Hant" lang="zh-Hant">繁體中文</option>
+    <option value="ja" lang="ja">日本語</option>
+  </select>
+</header>
 
 <div class="controls">
-  <select id="symbol" aria-label="交易對">
+  <select id="symbol" data-i18n-label="symbol" aria-label="Trading pair">
     <option value="tBTCUSD">BTC / USD</option>
     <option value="tETHUSD">ETH / USD</option>
     <option value="tSOLUSD">SOL / USD</option>
     <option value="tXRPUSD">XRP / USD</option>
     <option value="tLTCUSD">LTC / USD</option>
   </select>
-  <span id="frames" role="group" aria-label="K 線週期"></span>
-  <button id="reset" type="button">重設縮放</button>
-  <span id="status" role="status">連線中…</span>
+  <span id="frames" role="group" data-i18n-label="frames" aria-label="Candle interval"></span>
+  <button id="reset" type="button" data-i18n="reset">Reset zoom</button>
+  <span id="status" role="status"></span>
 </div>
 
 <div class="stats">
-  <dl class="hero"><dt>最新成交價（USD）</dt><dd id="last">–</dd></dl>
-  <dl><dt>24 小時漲跌</dt><dd id="change">–</dd></dl>
-  <dl><dt>24 小時最高</dt><dd id="high">–</dd></dl>
-  <dl><dt>24 小時最低</dt><dd id="low">–</dd></dl>
-  <dl><dt>24 小時成交量</dt><dd id="volume">–</dd></dl>
-  <dl><dt>報價更新時間</dt><dd id="updated">–</dd></dl>
+  <dl class="hero"><dt data-i18n="lastPrice">Last price (USD)</dt><dd id="last">–</dd></dl>
+  <dl><dt data-i18n="change24h">24h change</dt><dd id="change">–</dd></dl>
+  <dl><dt data-i18n="high24h">24h high</dt><dd id="high">–</dd></dl>
+  <dl><dt data-i18n="low24h">24h low</dt><dd id="low">–</dd></dl>
+  <dl><dt data-i18n="volume24h">24h volume</dt><dd id="volume">–</dd></dl>
+  <dl><dt data-i18n="updated">Price updated</dt><dd id="updated">–</dd></dl>
 </div>
 
 <div class="card">
   <div class="legend">
-    <span class="key" style="--key: var(--up)">漲</span>
-    <span class="key" style="--key: var(--down)">跌</span>
+    <span class="key" style="--key: var(--up)" data-i18n="up">Up</span>
+    <span class="key" style="--key: var(--down)" data-i18n="down">Down</span>
     <span id="readout"></span>
   </div>
   <div id="chart" class="loading"></div>
-  <div class="note">滾輪縮放、拖曳平移；上方為 K 線，下方為成交量。圖表與表格時間皆為 UTC。</div>
+  <div class="note" data-i18n="chartNote">Scroll to zoom, drag to pan. Candles are on top, volume below. Chart and table times are in UTC.</div>
 </div>
 
 <div class="export">
-  <label>開始日期<input id="exportStart" type="date"></label>
-  <label>結束日期<input id="exportEnd" type="date"></label>
-  <button id="exportCsv" type="button">匯出 CSV</button>
-  <span id="exportMessage" role="status">匯出目前週期已載入的 K 線，日期以 UTC 計算，含結束日。</span>
+  <label><span data-i18n="exportStart">Start date</span><input id="exportStart" type="date"></label>
+  <label><span data-i18n="exportEnd">End date</span><input id="exportEnd" type="date"></label>
+  <button id="exportCsv" type="button" data-i18n="exportCsv">Export CSV</button>
+  <span id="exportMessage" role="status"></span>
 </div>
 
 <details id="tableBox">
-  <summary>以表格檢視最近 50 根 K 線</summary>
+  <summary data-i18n="tableSummary">Show the latest 50 candles as a table</summary>
   <div class="scroll">
     <table>
-      <thead><tr><th>時間（UTC）</th><th>開</th><th>高</th><th>低</th><th>收</th><th>成交量</th></tr></thead>
+      <thead><tr>
+        <th data-i18n="timeUtc">Time (UTC)</th>
+        <th data-i18n="open">Open</th>
+        <th data-i18n="high">High</th>
+        <th data-i18n="low">Low</th>
+        <th data-i18n="close">Close</th>
+        <th data-i18n="volume">Volume</th>
+      </tr></thead>
       <tbody id="rows"></tbody>
     </table>
   </div>
 </details>
 
+<footer class="note" data-i18n="disclaimer">For technical demonstration only, not investment advice. Data comes from third-party APIs and is not guaranteed to be timely or accurate.</footer>
+
 <script>
+// 新增文字時，三種語言都要補上相同的 key
+const I18N = {
+  en: {
+    title: 'Bitfinex Market Dashboard',
+    language: 'Language',
+    symbol: 'Trading pair',
+    frames: 'Candle interval',
+    reset: 'Reset zoom',
+    frame1m: '1m', frame5m: '5m', frame15m: '15m', frame1h: '1h', frame6h: '6h', frame1D: '1D', frame1W: '1W',
+    lastPrice: 'Last price (USD)',
+    change24h: '24h change',
+    high24h: '24h high',
+    low24h: '24h low',
+    volume24h: '24h volume',
+    updated: 'Price updated',
+    up: 'Up',
+    down: 'Down',
+    chartNote: 'Scroll to zoom, drag to pan. Candles are on top, volume below. Chart and table times are in UTC.',
+    timeUtc: 'Time (UTC)',
+    open: 'Open', high: 'High', low: 'Low', close: 'Close', volume: 'Volume', volumeShort: 'Vol',
+    tableSummary: 'Show the latest 50 candles as a table',
+    disclaimer: 'For technical demonstration only, not investment advice. Data comes from third-party APIs and is not guaranteed to be timely or accurate.',
+    statusConnecting: 'Connecting…',
+    statusConnected: '● Connected, updating live',
+    statusDisconnected: 'Disconnected. Retrying in 5 seconds (showing the last data received)',
+    statusError: (message) => `Bitfinex error: ${message}`,
+    statusChartFailed: 'The chart library failed to load. Check your connection and reload the page.',
+    exportStart: 'Start date',
+    exportEnd: 'End date',
+    exportCsv: 'Export CSV',
+    exportHint: 'Exports the loaded candles for the current interval. Dates are in UTC and include the end date.',
+    exportNotLoaded: 'Candle data has not loaded yet. Please try again shortly.',
+    exportBadDate: 'The date is incomplete. Please enter it again.',
+    exportBadOrder: 'The start date cannot be later than the end date.',
+    exportEmpty: (from, to) => `No loaded candles in the selected range, so nothing was exported. Available range: ${from} to ${to}.`,
+    exportClipped: 'The selected range goes beyond the loaded data, so only the available part was used. ',
+    exportDone: (count, from, to) => `Exported ${count} ${count === 1 ? 'candle' : 'candles'}: ${from} to ${to} (UTC).`,
+  },
+  'zh-Hant': {
+    title: 'Bitfinex 行情 Dashboard',
+    language: '語言',
+    symbol: '交易對',
+    frames: 'K 線週期',
+    reset: '重設縮放',
+    frame1m: '1 分', frame5m: '5 分', frame15m: '15 分', frame1h: '1 時', frame6h: '6 時', frame1D: '1 日', frame1W: '1 週',
+    lastPrice: '最新成交價（USD）',
+    change24h: '24 小時漲跌',
+    high24h: '24 小時最高',
+    low24h: '24 小時最低',
+    volume24h: '24 小時成交量',
+    updated: '報價更新時間',
+    up: '漲',
+    down: '跌',
+    chartNote: '滾輪縮放、拖曳平移；上方為 K 線，下方為成交量。圖表與表格時間皆為 UTC。',
+    timeUtc: '時間（UTC）',
+    open: '開', high: '高', low: '低', close: '收', volume: '成交量', volumeShort: '量',
+    tableSummary: '以表格檢視最近 50 根 K 線',
+    disclaimer: '僅供技術示範，非投資建議；資料來自第三方 API，不保證即時性或準確性。',
+    statusConnecting: '連線中…',
+    statusConnected: '● 已連線，即時更新中',
+    statusDisconnected: '連線中斷，5 秒後重試（畫面為最後一次收到的資料）',
+    statusError: (message) => `Bitfinex 錯誤：${message}`,
+    statusChartFailed: '圖表套件載入失敗，請檢查網路後重新整理',
+    exportStart: '開始日期',
+    exportEnd: '結束日期',
+    exportCsv: '匯出 CSV',
+    exportHint: '匯出目前週期已載入的 K 線，日期以 UTC 計算，含結束日。',
+    exportNotLoaded: 'K 線資料尚未載入，請稍後再試。',
+    exportBadDate: '日期不完整，請重新輸入。',
+    exportBadOrder: '開始日期不能晚於結束日期。',
+    exportEmpty: (from, to) => `所選區間內沒有已載入的 K 線，未匯出。目前可用範圍：${from} 至 ${to}。`,
+    exportClipped: '所選區間超出已載入範圍，已改用可用部分。',
+    exportDone: (count, from, to) => `已匯出 ${count} 根 K 線：${from} 至 ${to}（UTC）。`,
+  },
+  ja: {
+    title: 'Bitfinex マーケットダッシュボード',
+    language: '言語',
+    symbol: '取引ペア',
+    frames: 'ローソク足の時間足',
+    reset: 'ズームをリセット',
+    frame1m: '1分', frame5m: '5分', frame15m: '15分', frame1h: '1時間', frame6h: '6時間', frame1D: '1日', frame1W: '1週',
+    lastPrice: '最終取引価格（USD）',
+    change24h: '24時間変動',
+    high24h: '24時間高値',
+    low24h: '24時間安値',
+    volume24h: '24時間出来高',
+    updated: '価格更新時刻',
+    up: '上昇',
+    down: '下落',
+    chartNote: 'スクロールでズーム、ドラッグで移動できます。上がローソク足、下が出来高です。チャートと表の時刻はすべて UTC です。',
+    timeUtc: '時刻（UTC）',
+    open: '始値', high: '高値', low: '安値', close: '終値', volume: '出来高', volumeShort: '出来高',
+    tableSummary: '直近 50 本のローソク足を表で表示',
+    disclaimer: '技術デモ専用であり、投資助言ではありません。データは第三者の API から取得しており、即時性や正確性は保証されません。',
+    statusConnecting: '接続中…',
+    statusConnected: '● 接続済み、リアルタイム更新中',
+    statusDisconnected: '接続が切れました。5 秒後に再接続します（最後に受信したデータを表示中）',
+    statusError: (message) => `Bitfinex エラー：${message}`,
+    statusChartFailed: 'チャートライブラリを読み込めませんでした。ネットワークを確認して再読み込みしてください',
+    exportStart: '開始日',
+    exportEnd: '終了日',
+    exportCsv: 'CSV をエクスポート',
+    exportHint: '現在の時間足で読み込み済みのローソク足をエクスポートします。日付は UTC 基準で、終了日を含みます。',
+    exportNotLoaded: 'ローソク足データがまだ読み込まれていません。しばらくしてからもう一度お試しください。',
+    exportBadDate: '日付が不完全です。もう一度入力してください。',
+    exportBadOrder: '開始日を終了日より後にすることはできません。',
+    exportEmpty: (from, to) => `選択した期間に読み込み済みのローソク足がないため、エクスポートしませんでした。利用可能な期間：${from} ～ ${to}。`,
+    exportClipped: '選択した期間が読み込み済みの範囲を超えているため、利用可能な部分のみを使用しました。',
+    exportDone: (count, from, to) => `ローソク足 ${count} 本をエクスポートしました：${from} ～ ${to}（UTC）。`,
+  },
+};
+
 // Bitfinex 的 REST API 不回傳 CORS header，瀏覽器無法直接呼叫，因此改用公開的 WebSocket。
 const WS_URL = 'wss://api-pub.bitfinex.com/ws/2';
-const FRAMES = { '1m': '1 分', '5m': '5 分', '15m': '15 分', '1h': '1 時', '6h': '6 時', '1D': '1 日', '1W': '1 週' };
 const WATCHDOG_MS = 5000;
 const STALE_MS = 40000; // 伺服器每 15 秒送一次 heartbeat
 const RECONNECT_MS = 5000;
@@ -178,10 +308,37 @@ const candleKey = () => `trade:${frame}:${symbol}`;
 const formatPrice = (n) => n.toLocaleString('en-US', { minimumFractionDigits: decimals, maximumFractionDigits: decimals });
 const formatVolume = (n) => n.toLocaleString('en-US', { maximumFractionDigits: 2 });
 const formatTime = (sec) => new Date(sec * 1000).toISOString().slice(0, 16).replace('T', ' ');
-const setStatus = (text) => { $('status').textContent = text; };
+
+const t = (key, ...args) => {
+  const text = I18N[$('language').value][key];
+  return typeof text === 'function' ? text(...args) : text;
+};
+// 狀態與匯出訊息保留產生方式而非文字，切換語言時才能重新產生
+let statusText = () => t('statusConnecting');
+let exportText = () => t('exportHint');
+const setStatus = (key, ...args) => {
+  statusText = () => t(key, ...args);
+  $('status').textContent = statusText();
+};
+const setExportMessage = (makeText) => {
+  exportText = makeText;
+  $('exportMessage').textContent = exportText();
+};
+
+function translatePage() {
+  document.documentElement.lang = $('language').value;
+  for (const el of document.querySelectorAll('[data-i18n]')) el.textContent = t(el.dataset.i18n);
+  for (const el of document.querySelectorAll('[data-i18n-label]')) el.setAttribute('aria-label', t(el.dataset.i18nLabel));
+  $('status').textContent = statusText();
+  $('exportMessage').textContent = exportText();
+  if ($('last').textContent === '–') document.title = t('title'); // 有報價後分頁標題改顯示價格
+}
+
+$('language').onchange = translatePage;
+translatePage();
 
 if (!window.LightweightCharts) {
-  setStatus('圖表套件載入失敗，請檢查網路後重新整理');
+  setStatus('statusChartFailed');
   throw new Error('lightweight-charts failed to load');
 }
 
@@ -221,13 +378,13 @@ function drawAll() {
 function drawReadout() {
   const c = candles.get(hoveredTime) || sortedCandles().at(-1);
   const parts = c
-    ? [['', formatTime(c.time)], ['開 ', formatPrice(c.open)], ['高 ', formatPrice(c.high)],
-       ['低 ', formatPrice(c.low)], ['收 ', formatPrice(c.close)], ['量 ', formatVolume(c.volume)]]
+    ? [['', formatTime(c.time)], [t('open'), formatPrice(c.open)], [t('high'), formatPrice(c.high)],
+       [t('low'), formatPrice(c.low)], [t('close'), formatPrice(c.close)], [t('volumeShort'), formatVolume(c.volume)]]
     : [];
   $('readout').replaceChildren(...parts.flatMap(([label, value]) => {
     const b = document.createElement('b');
     b.textContent = value;
-    return [label, b, '　'];
+    return [`${label} `, b, '　'];
   }));
 }
 
@@ -288,22 +445,20 @@ function syncExportDates() {
 }
 
 function exportCsv() {
-  const say = (text) => { $('exportMessage').textContent = text; };
+  const say = (key, ...args) => setExportMessage(() => t(key, ...args));
   const [start, end] = [$('exportStart'), $('exportEnd')];
   const list = sortedCandles();
   // 切換交易對或週期時，candles 在新資料到達前仍是舊的
-  if ($('chart').classList.contains('loading') || !list.length) return say('K 線資料尚未載入，請稍後再試。');
-  if (start.validity.badInput || end.validity.badInput) return say('日期不完整，請重新輸入。');
-  if (start.value && end.value && start.value > end.value) return say('開始日期不能晚於結束日期。');
+  if ($('chart').classList.contains('loading') || !list.length) return say('exportNotLoaded');
+  if (start.validity.badInput || end.validity.badInput) return say('exportBadDate');
+  if (start.value && end.value && start.value > end.value) return say('exportBadOrder');
 
   const firstDay = formatDate(list[0].time);
   const lastDay = formatDate(list.at(-1).time + FRAME_SEC[frame] - 1);
   const from = start.value ? Date.parse(start.value) / 1000 : -Infinity;
   const to = end.value ? Date.parse(end.value) / 1000 + DAY_SEC : Infinity;
   const selected = list.filter((c) => c.time >= from && c.time < to);
-  if (!selected.length) {
-    return say(`所選區間內沒有已載入的 K 線，未匯出。目前可用範圍：${firstDay} 至 ${lastDay}。`);
-  }
+  if (!selected.length) return say('exportEmpty', firstDay, lastDay);
 
   const lines = selected.map((c) =>
     [new Date(c.time * 1000).toISOString(), c.open, c.close, c.high, c.low, c.volume].join(','));
@@ -316,16 +471,16 @@ function exportCsv() {
   setTimeout(() => URL.revokeObjectURL(link.href), 1000);
 
   const clipped = (start.value && start.value < firstDay) || (end.value && end.value > lastDay);
-  say(`${clipped ? '所選區間超出已載入範圍，已改用可用部分。' : ''}`
-    + `已匯出 ${selected.length} 根 K 線：${formatTime(actualStart)} 至 ${formatTime(actualEnd)}（UTC）。`);
+  setExportMessage(() => (clipped ? t('exportClipped') : '')
+    + t('exportDone', selected.length, formatTime(actualStart), formatTime(actualEnd)));
 }
 
-function onTicker(t) {
-  const [, , , , change, changeRatio, last, volume, high, low] = t;
+function onTicker(ticker) {
+  const [, , , , change, changeRatio, last, volume, high, low] = ticker;
   const arrow = change > 0 ? '▲' : change < 0 ? '▼' : '–';
   decimals = Math.max(0, 4 - Math.floor(Math.log10(last)));
   $('last').textContent = formatPrice(last);
-  $('change').textContent = `${arrow} ${formatPrice(Math.abs(change))}（${(changeRatio * 100).toFixed(2)}%）`;
+  $('change').textContent = `${arrow} ${formatPrice(Math.abs(change))} (${(changeRatio * 100).toFixed(2)}%)`;
   $('high').textContent = formatPrice(high);
   $('low').textContent = formatPrice(low);
   $('volume').textContent = `${formatVolume(volume)} ${symbol.slice(1, -3)}`;
@@ -359,18 +514,18 @@ function onEvent(m) {
     if (current) channels.set(m.chanId, m.channel);
     else send({ event: 'unsubscribe', chanId: m.chanId }); // 快速切換時的過期訂閱
   } else if (m.event === 'error' && m.code !== DUPLICATE_SUBSCRIPTION) {
-    setStatus(`Bitfinex 錯誤：${m.msg}`);
+    setStatus('statusError', m.msg);
   }
 }
 
 function connect() {
   channels.clear();
   lastMessageAt = Date.now();
-  setStatus('連線中…');
+  setStatus('statusConnecting');
   const ws = new WebSocket(WS_URL);
   socket = ws;
   ws.onopen = () => {
-    setStatus('● 已連線，即時更新中');
+    setStatus('statusConnected');
     ['ticker', 'candles'].forEach(subscribe);
   };
   ws.onmessage = (e) => {
@@ -387,7 +542,7 @@ function connect() {
   ws.onclose = () => {
     if (ws !== socket) return;
     socket = null;
-    setStatus('連線中斷，5 秒後重試（畫面為最後一次收到的資料）');
+    setStatus('statusDisconnected');
     setTimeout(connect, RECONNECT_MS);
   };
 }
@@ -401,10 +556,10 @@ setInterval(() => {
   }
 }, WATCHDOG_MS);
 
-for (const [value, label] of Object.entries(FRAMES)) {
+for (const value of Object.keys(FRAME_SEC)) {
   const button = document.createElement('button');
   button.type = 'button';
-  button.textContent = label;
+  button.dataset.i18n = `frame${value}`;
   button.setAttribute('aria-pressed', value === frame);
   button.onclick = () => {
     frame = value;
@@ -430,6 +585,14 @@ $('tableBox').ontoggle = drawTable;
 chart.subscribeCrosshairMove((p) => { hoveredTime = p.time ?? null; drawReadout(); });
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change', applyTheme);
 
+function applyLanguage() {
+  translatePage();
+  chart.applyOptions({ localization: { locale: $('language').value } }); // 時間軸的月份名稱
+  drawReadout();
+}
+$('language').onchange = applyLanguage;
+
+applyLanguage();
 applyTheme();
 connect();
 </script>
