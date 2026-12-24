@@ -1,13 +1,23 @@
+English | [繁體中文](README.zh-TW.md)
+
 # CryptoCurrencyDataAPI
-CryptoCurrencyDataAPI
+This is a demo project. It shows how to get historical and live cryptocurrency prices from the public Bitfinex API (no API key needed) and display them in `dashboard.html`, an interactive page that runs entirely in the browser.
 
-## 金鑰設定（DataAPI.ipynb）
-執行 `pip install python-dotenv`，並在專案根目錄建立 `.env`（已被 gitignore 排除，請勿提交）：
+`DataAPI.ipynb` also has examples for CoinAPI and CryptoCompare. Both require your own API keys.
 
-```
-COINAPI_KEY=你的金鑰
-CRYPTOCOMPARE_API_KEY=你的金鑰
-```
+## Disclaimer
+- This project is for technical demonstration and educational purposes only. It is not investment advice.
+- All price data comes from third-party APIs (such as Bitfinex). It is not guaranteed to be timely, accurate, or complete.
+- You bear all risk for any decision you make based on information from this project.
+- The project maintainers are not liable for data errors, API outages, or any losses.
 
 ## Dashboard
-用瀏覽器直接開啟 `dashboard.html` 即可，不需要金鑰或伺服器，但需要網路連線。
+Open `dashboard.html` directly in a browser. It needs an internet connection, but no API key or server.
+
+## API key setup (DataAPI.ipynb)
+Run `pip install python-dotenv`, then create a `.env` file in the project root. It is excluded by gitignore; do not commit it.
+
+```
+COINAPI_KEY=your_key
+CRYPTOCOMPARE_API_KEY=your_key
+```

@@ -87,6 +87,16 @@
   th, td { padding: 4px 8px; text-align: right; border-bottom: 1px solid var(--grid); white-space: nowrap; }
   th:first-child, td:first-child { text-align: left; }
   .note { color: var(--muted); font-size: 12px; }
+  .export { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-top: 16px; }
+  .export input {
+    font: inherit;
+    color: var(--text);
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 5px 8px;
+    margin-left: 4px;
+  }
 </style>
 </head>
 <body>
@@ -124,6 +134,13 @@
   <div class="note">滾輪縮放、拖曳平移；上方為 K 線，下方為成交量。圖表與表格時間皆為 UTC。</div>
 </div>
 
+<div class="export">
+  <label>開始日期<input id="exportStart" type="date"></label>
+  <label>結束日期<input id="exportEnd" type="date"></label>
+  <button id="exportCsv" type="button">匯出 CSV</button>
+  <span id="exportMessage" role="status">匯出目前週期已載入的 K 線，日期以 UTC 計算，含結束日。</span>
+</div>
+
 <details id="tableBox">
   <summary>以表格檢視最近 50 根 K 線</summary>
   <div class="scroll">
@@ -141,6 +158,8 @@ const FRAMES = { '1m': '1 分', '5m': '5 分', '15m': '15 分', '1h': '1 時', '
 const WATCHDOG_MS = 5000;
 const STALE_MS = 40000; // 伺服器每 15 秒送一次 heartbeat
 const RECONNECT_MS = 5000;
+const DAY_SEC = 86400;
+const FRAME_SEC = { '1m': 60, '5m': 300, '15m': 900, '1h': 3600, '6h': 21600, '1D': DAY_SEC, '1W': 7 * DAY_SEC };
 const DUPLICATE_SUBSCRIPTION = 10301; // 快速切走再切回時會出現，原訂閱仍有效
 
 const $ = (id) => document.getElementById(id);
@@ -255,6 +274,50 @@ function onCandles(payload) {
   }
   drawReadout();
   drawTable();
+  syncExportDates();
+}
+
+const formatDate = (sec) => formatTime(sec).slice(0, 10);
+let exportDatesTouched = false;
+
+function syncExportDates() {
+  const list = sortedCandles();
+  if (exportDatesTouched || !list.length) return;
+  $('exportStart').value = formatDate(list[0].time);
+  $('exportEnd').value = formatDate(list.at(-1).time);
+}
+
+function exportCsv() {
+  const say = (text) => { $('exportMessage').textContent = text; };
+  const [start, end] = [$('exportStart'), $('exportEnd')];
+  const list = sortedCandles();
+  // 切換交易對或週期時，candles 在新資料到達前仍是舊的
+  if ($('chart').classList.contains('loading') || !list.length) return say('K 線資料尚未載入，請稍後再試。');
+  if (start.validity.badInput || end.validity.badInput) return say('日期不完整，請重新輸入。');
+  if (start.value && end.value && start.value > end.value) return say('開始日期不能晚於結束日期。');
+
+  const firstDay = formatDate(list[0].time);
+  const lastDay = formatDate(list.at(-1).time + FRAME_SEC[frame] - 1);
+  const from = start.value ? Date.parse(start.value) / 1000 : -Infinity;
+  const to = end.value ? Date.parse(end.value) / 1000 + DAY_SEC : Infinity;
+  const selected = list.filter((c) => c.time >= from && c.time < to);
+  if (!selected.length) {
+    return say(`所選區間內沒有已載入的 K 線，未匯出。目前可用範圍：${firstDay} 至 ${lastDay}。`);
+  }
+
+  const lines = selected.map((c) =>
+    [new Date(c.time * 1000).toISOString(), c.open, c.close, c.high, c.low, c.volume].join(','));
+  const csv = ['time,open,close,high,low,volume', ...lines, ''].join('\n');
+  const [actualStart, actualEnd] = [selected[0].time, selected.at(-1).time];
+  const link = document.createElement('a');
+  link.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }));
+  link.download = `${symbol.slice(1)}_${frame}_${formatDate(actualStart)}_${formatDate(actualEnd)}.csv`;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+
+  const clipped = (start.value && start.value < firstDay) || (end.value && end.value > lastDay);
+  say(`${clipped ? '所選區間超出已載入範圍，已改用可用部分。' : ''}`
+    + `已匯出 ${selected.length} 根 K 線：${formatTime(actualStart)} 至 ${formatTime(actualEnd)}（UTC）。`);
 }
 
 function onTicker(t) {
@@ -361,6 +424,8 @@ $('reset').onclick = () => {
   chart.timeScale().fitContent();
   priceSeries.priceScale().applyOptions({ autoScale: true });
 };
+for (const id of ['exportStart', 'exportEnd']) $(id).onfocus = () => { exportDatesTouched = true; };
+$('exportCsv').onclick = exportCsv;
 $('tableBox').ontoggle = drawTable;
 chart.subscribeCrosshairMove((p) => { hoveredTime = p.time ?? null; drawReadout(); });
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change', applyTheme);
