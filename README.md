@@ -3,7 +3,7 @@ English | [繁體中文](README.zh-TW.md)
 # CryptoCurrencyDataAPI
 This is a demo project. It shows how to get historical and live cryptocurrency prices from the public Bitfinex API (no API key needed) and display them in `dashboard.html`, an interactive page that runs entirely in the browser.
 
-This is a personal student project for practice and learning. It is not for commercial use.
+This is a personal student project for practice and learning.
 
 **Light mode**
 
