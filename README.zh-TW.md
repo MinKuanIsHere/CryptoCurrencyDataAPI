@@ -22,6 +22,8 @@
 - 專案維護者不對資料錯誤、API 中斷或任何損失負責。
 
 ## Dashboard
+線上展示：https://minkuanishere.github.io/CryptoCurrencyDataAPI/dashboard.html
+
 用瀏覽器直接開啟 `dashboard.html` 即可，不需要金鑰或伺服器，但需要網路連線。
 
 功能：

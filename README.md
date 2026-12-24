@@ -22,6 +22,8 @@ This is a personal student project for practice and learning. It is not for comm
 - The project maintainers are not liable for data errors, API outages, or any losses.
 
 ## Dashboard
+Live demo: https://minkuanishere.github.io/CryptoCurrencyDataAPI/dashboard.html
+
 Open `dashboard.html` directly in a browser. It needs an internet connection, but no API key or server.
 
 Features:
