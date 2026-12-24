@@ -1,0 +1,372 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bitfinex 行情 Dashboard</title>
+<script src="https://cdn.jsdelivr.net/npm/lightweight-charts@5.4.0/dist/lightweight-charts.standalone.production.js"
+        integrity="sha384-oqMcaI4Wk8y8LxBb5ZeIshGgv++WObZxJFlX2Q4YR6G15wDLNptTLuNelkiGmQzX"
+        crossorigin="anonymous"></script>
+<style>
+  :root {
+    color-scheme: light;
+    --page: #f6f6f6;
+    --surface: #ffffff;
+    --text: #191919;
+    --muted: #666666;
+    --grid: #ececec;
+    --border: #d9d9d9;
+    --up: #257de0;
+    --down: #ec4647;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      color-scheme: dark;
+      --page: #101010;
+      --surface: #191919;
+      --text: #efefef;
+      --muted: #9c9c9c;
+      --grid: #282828;
+      --border: #3a3a3a;
+      --up: #338ced;
+      --down: #eb6263;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0 auto;
+    max-width: 1280px;
+    padding: 20px;
+    background: var(--page);
+    color: var(--text);
+    font: 14px/1.5 system-ui, "Noto Sans TC", "Microsoft JhengHei", sans-serif;
+  }
+  h1 { font-size: 18px; margin: 0 0 12px; }
+  .controls, .stats { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+  .controls { margin-bottom: 16px; }
+  select, button {
+    font: inherit;
+    color: var(--text);
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 6px 12px;
+    cursor: pointer;
+  }
+  button[aria-pressed="true"] { background: var(--text); color: var(--surface); }
+  #status { margin-left: auto; color: var(--muted); }
+  .stats { gap: 12px 32px; margin-bottom: 16px; align-items: flex-end; }
+  .stats dl { margin: 0; }
+  .stats dt { color: var(--muted); font-size: 12px; }
+  .stats dd { margin: 0; font-size: 18px; }
+  .stats .hero dd { font-size: 36px; font-weight: 600; line-height: 1.2; }
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 12px;
+  }
+  .legend { display: flex; flex-wrap: wrap; gap: 4px 16px; min-height: 22px; color: var(--muted); }
+  .legend b { color: var(--text); font-weight: 600; font-variant-numeric: tabular-nums; }
+  .key::before {
+    content: "";
+    display: inline-block;
+    width: 8px;
+    height: 12px;
+    margin-right: 6px;
+    border-radius: 2px;
+    vertical-align: -1px;
+    background: var(--key);
+  }
+  #chart { height: 520px; transition: opacity .15s; }
+  #chart.loading { opacity: .4; }
+  details { margin-top: 16px; }
+  summary { cursor: pointer; }
+  .scroll { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+  th, td { padding: 4px 8px; text-align: right; border-bottom: 1px solid var(--grid); white-space: nowrap; }
+  th:first-child, td:first-child { text-align: left; }
+  .note { color: var(--muted); font-size: 12px; }
+</style>
+</head>
+<body>
+<h1>Bitfinex 行情 Dashboard</h1>
+
+<div class="controls">
+  <select id="symbol" aria-label="交易對">
+    <option value="tBTCUSD">BTC / USD</option>
+    <option value="tETHUSD">ETH / USD</option>
+    <option value="tSOLUSD">SOL / USD</option>
+    <option value="tXRPUSD">XRP / USD</option>
+    <option value="tLTCUSD">LTC / USD</option>
+  </select>
+  <span id="frames" role="group" aria-label="K 線週期"></span>
+  <button id="reset" type="button">重設縮放</button>
+  <span id="status" role="status">連線中…</span>
+</div>
+
+<div class="stats">
+  <dl class="hero"><dt>最新成交價（USD）</dt><dd id="last">–</dd></dl>
+  <dl><dt>24 小時漲跌</dt><dd id="change">–</dd></dl>
+  <dl><dt>24 小時最高</dt><dd id="high">–</dd></dl>
+  <dl><dt>24 小時最低</dt><dd id="low">–</dd></dl>
+  <dl><dt>24 小時成交量</dt><dd id="volume">–</dd></dl>
+  <dl><dt>報價更新時間</dt><dd id="updated">–</dd></dl>
+</div>
+
+<div class="card">
+  <div class="legend">
+    <span class="key" style="--key: var(--up)">漲</span>
+    <span class="key" style="--key: var(--down)">跌</span>
+    <span id="readout"></span>
+  </div>
+  <div id="chart" class="loading"></div>
+  <div class="note">滾輪縮放、拖曳平移；上方為 K 線，下方為成交量。圖表與表格時間皆為 UTC。</div>
+</div>
+
+<details id="tableBox">
+  <summary>以表格檢視最近 50 根 K 線</summary>
+  <div class="scroll">
+    <table>
+      <thead><tr><th>時間（UTC）</th><th>開</th><th>高</th><th>低</th><th>收</th><th>成交量</th></tr></thead>
+      <tbody id="rows"></tbody>
+    </table>
+  </div>
+</details>
+
+<script>
+// Bitfinex 的 REST API 不回傳 CORS header，瀏覽器無法直接呼叫，因此改用公開的 WebSocket。
+const WS_URL = 'wss://api-pub.bitfinex.com/ws/2';
+const FRAMES = { '1m': '1 分', '5m': '5 分', '15m': '15 分', '1h': '1 時', '6h': '6 時', '1D': '1 日', '1W': '1 週' };
+const WATCHDOG_MS = 5000;
+const STALE_MS = 40000; // 伺服器每 15 秒送一次 heartbeat
+const RECONNECT_MS = 5000;
+const DUPLICATE_SUBSCRIPTION = 10301; // 快速切走再切回時會出現，原訂閱仍有效
+
+const $ = (id) => document.getElementById(id);
+const css = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+
+let symbol = 'tBTCUSD';
+let frame = '1h';
+let socket = null;
+let lastMessageAt = 0;
+let decimals = 2;
+let hoveredTime = null;
+const channels = new Map(); // chanId -> 'ticker' | 'candles'
+let candles = new Map();    // 秒級時間戳 -> K 線
+
+const candleKey = () => `trade:${frame}:${symbol}`;
+const formatPrice = (n) => n.toLocaleString('en-US', { minimumFractionDigits: decimals, maximumFractionDigits: decimals });
+const formatVolume = (n) => n.toLocaleString('en-US', { maximumFractionDigits: 2 });
+const formatTime = (sec) => new Date(sec * 1000).toISOString().slice(0, 16).replace('T', ' ');
+const setStatus = (text) => { $('status').textContent = text; };
+
+if (!window.LightweightCharts) {
+  setStatus('圖表套件載入失敗，請檢查網路後重新整理');
+  throw new Error('lightweight-charts failed to load');
+}
+
+const chart = LightweightCharts.createChart($('chart'), {
+  autoSize: true,
+  timeScale: { timeVisible: true, secondsVisible: false },
+  crosshair: { mode: LightweightCharts.CrosshairMode.Normal },
+});
+const priceSeries = chart.addSeries(LightweightCharts.CandlestickSeries, { borderVisible: false });
+const volumeSeries = chart.addSeries(LightweightCharts.HistogramSeries, {
+  priceFormat: { type: 'volume' }, priceLineVisible: false, lastValueVisible: false,
+}, 1);
+chart.panes()[1].setHeight(110);
+
+const directionColor = (c) => css(c.close >= c.open ? '--up' : '--down');
+const volumeBar = (c) => ({ time: c.time, value: c.volume, color: directionColor(c) });
+const sortedCandles = () => [...candles.values()].sort((a, b) => a.time - b.time);
+
+function applyTheme() {
+  const [up, down, grid, border] = ['--up', '--down', '--grid', '--border'].map(css);
+  chart.applyOptions({
+    layout: { background: { color: css('--surface') }, textColor: css('--muted'), panes: { separatorColor: border } },
+    grid: { vertLines: { color: grid }, horzLines: { color: grid } },
+    rightPriceScale: { borderColor: border },
+    timeScale: { borderColor: border },
+  });
+  priceSeries.applyOptions({ upColor: up, downColor: down, wickUpColor: up, wickDownColor: down });
+  volumeSeries.setData(sortedCandles().map(volumeBar));
+}
+
+function drawAll() {
+  const list = sortedCandles();
+  priceSeries.setData(list);
+  volumeSeries.setData(list.map(volumeBar));
+}
+
+function drawReadout() {
+  const c = candles.get(hoveredTime) || sortedCandles().at(-1);
+  const parts = c
+    ? [['', formatTime(c.time)], ['開 ', formatPrice(c.open)], ['高 ', formatPrice(c.high)],
+       ['低 ', formatPrice(c.low)], ['收 ', formatPrice(c.close)], ['量 ', formatVolume(c.volume)]]
+    : [];
+  $('readout').replaceChildren(...parts.flatMap(([label, value]) => {
+    const b = document.createElement('b');
+    b.textContent = value;
+    return [label, b, '　'];
+  }));
+}
+
+function drawTable() {
+  if (!$('tableBox').open) return;
+  $('rows').replaceChildren(...sortedCandles().slice(-50).reverse().map((c) => {
+    const tr = document.createElement('tr');
+    const cells = [formatTime(c.time), ...[c.open, c.high, c.low, c.close].map(formatPrice), formatVolume(c.volume)];
+    tr.append(...cells.map((text) => {
+      const td = document.createElement('td');
+      td.textContent = text;
+      return td;
+    }));
+    return tr;
+  }));
+}
+
+// Bitfinex K 線順序：[時間(ms), 開, 收, 高, 低, 量]
+const parseCandle = ([ms, open, close, high, low, volume]) => ({ time: ms / 1000, open, close, high, low, volume });
+
+function onCandles(payload) {
+  const isSnapshot = payload.length === 0 || Array.isArray(payload[0]);
+  if (isSnapshot) {
+    candles = new Map(payload.map(parseCandle).map((c) => [c.time, c]));
+    const last = sortedCandles().at(-1);
+    if (last) {
+      // Bitfinex 報價為 5 位有效數字
+      decimals = Math.max(0, 4 - Math.floor(Math.log10(last.close)));
+      priceSeries.applyOptions({ priceFormat: { type: 'price', precision: decimals, minMove: 10 ** -decimals } });
+    }
+    drawAll();
+    chart.timeScale().fitContent();
+    $('chart').classList.remove('loading');
+  } else {
+    const c = parseCandle(payload);
+    const newest = Math.max(0, ...candles.keys());
+    candles.set(c.time, c);
+    if (c.time >= newest) {
+      priceSeries.update(c);
+      volumeSeries.update(volumeBar(c));
+    } else {
+      drawAll(); // 較舊 K 線的修正無法用 update()
+    }
+  }
+  drawReadout();
+  drawTable();
+}
+
+function onTicker(t) {
+  const [, , , , change, changeRatio, last, volume, high, low] = t;
+  const arrow = change > 0 ? '▲' : change < 0 ? '▼' : '–';
+  decimals = Math.max(0, 4 - Math.floor(Math.log10(last)));
+  $('last').textContent = formatPrice(last);
+  $('change').textContent = `${arrow} ${formatPrice(Math.abs(change))}（${(changeRatio * 100).toFixed(2)}%）`;
+  $('high').textContent = formatPrice(high);
+  $('low').textContent = formatPrice(low);
+  $('volume').textContent = `${formatVolume(volume)} ${symbol.slice(1, -3)}`;
+  $('updated').textContent = new Date().toLocaleTimeString('zh-TW', { hour12: false });
+  document.title = `${formatPrice(last)} ${symbol.slice(1)}`;
+}
+
+const send = (message) => {
+  if (socket && socket.readyState === WebSocket.OPEN) socket.send(JSON.stringify(message));
+};
+
+function subscribe(channel) {
+  send(channel === 'ticker'
+    ? { event: 'subscribe', channel, symbol }
+    : { event: 'subscribe', channel, key: candleKey() });
+}
+
+function resubscribe(names) {
+  for (const [id, name] of channels) {
+    if (!names.includes(name)) continue;
+    channels.delete(id);
+    send({ event: 'unsubscribe', chanId: id });
+  }
+  if (names.includes('candles')) $('chart').classList.add('loading');
+  names.forEach(subscribe);
+}
+
+function onEvent(m) {
+  if (m.event === 'subscribed') {
+    const current = m.channel === 'ticker' ? m.symbol === symbol : m.key === candleKey();
+    if (current) channels.set(m.chanId, m.channel);
+    else send({ event: 'unsubscribe', chanId: m.chanId }); // 快速切換時的過期訂閱
+  } else if (m.event === 'error' && m.code !== DUPLICATE_SUBSCRIPTION) {
+    setStatus(`Bitfinex 錯誤：${m.msg}`);
+  }
+}
+
+function connect() {
+  channels.clear();
+  lastMessageAt = Date.now();
+  setStatus('連線中…');
+  const ws = new WebSocket(WS_URL);
+  socket = ws;
+  ws.onopen = () => {
+    setStatus('● 已連線，即時更新中');
+    ['ticker', 'candles'].forEach(subscribe);
+  };
+  ws.onmessage = (e) => {
+    if (ws !== socket) return;
+    lastMessageAt = Date.now();
+    const m = JSON.parse(e.data);
+    if (!Array.isArray(m)) return onEvent(m);
+    const [id, payload] = m;
+    if (!Array.isArray(payload)) return;
+    const name = channels.get(id);
+    if (name === 'ticker') onTicker(payload);
+    else if (name === 'candles') onCandles(payload);
+  };
+  ws.onclose = () => {
+    if (ws !== socket) return;
+    socket = null;
+    setStatus('連線中斷，5 秒後重試（畫面為最後一次收到的資料）');
+    setTimeout(connect, RECONNECT_MS);
+  };
+}
+
+setInterval(() => {
+  if (socket && Date.now() - lastMessageAt > STALE_MS) {
+    const dead = socket;
+    socket = null;
+    dead.close();
+    connect();
+  }
+}, WATCHDOG_MS);
+
+for (const [value, label] of Object.entries(FRAMES)) {
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.textContent = label;
+  button.setAttribute('aria-pressed', value === frame);
+  button.onclick = () => {
+    frame = value;
+    for (const b of $('frames').children) b.setAttribute('aria-pressed', b === button);
+    resubscribe(['candles']);
+  };
+  $('frames').append(button, ' ');
+}
+
+$('symbol').value = symbol;
+$('symbol').onchange = (e) => {
+  symbol = e.target.value;
+  for (const id of ['last', 'change', 'high', 'low', 'volume', 'updated']) $(id).textContent = '–';
+  resubscribe(['ticker', 'candles']);
+};
+$('reset').onclick = () => {
+  chart.timeScale().fitContent();
+  priceSeries.priceScale().applyOptions({ autoScale: true });
+};
+$('tableBox').ontoggle = drawTable;
+chart.subscribeCrosshairMove((p) => { hoveredTime = p.time ?? null; drawReadout(); });
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change', applyTheme);
+
+applyTheme();
+connect();
+</script>
+</body>
+</html>
