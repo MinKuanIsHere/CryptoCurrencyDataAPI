@@ -4,6 +4,18 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Bitfinex Market Dashboard</title>
+<script>
+// 放在 head，畫面顯示前就決定外觀，避免閃爍
+const THEME_KEY = 'dashboard-theme';
+const systemDark = matchMedia('(prefers-color-scheme: dark)');
+let chosenTheme = null; // 'light' | 'dark'；null 表示跟隨系統
+try {
+  const saved = localStorage.getItem(THEME_KEY);
+  if (saved === 'light' || saved === 'dark') chosenTheme = saved;
+} catch { /* 瀏覽器停用儲存空間時只跟隨系統 */ }
+const currentTheme = () => chosenTheme ?? (systemDark.matches ? 'dark' : 'light');
+document.documentElement.dataset.theme = currentTheme();
+</script>
 <script src="https://cdn.jsdelivr.net/npm/lightweight-charts@5.4.0/dist/lightweight-charts.standalone.production.js"
         integrity="sha384-oqMcaI4Wk8y8LxBb5ZeIshGgv++WObZxJFlX2Q4YR6G15wDLNptTLuNelkiGmQzX"
         crossorigin="anonymous"></script>
@@ -19,18 +31,16 @@
     --up: #257de0;
     --down: #ec4647;
   }
-  @media (prefers-color-scheme: dark) {
-    :root {
-      color-scheme: dark;
-      --page: #101010;
-      --surface: #191919;
-      --text: #efefef;
-      --muted: #9c9c9c;
-      --grid: #282828;
-      --border: #3a3a3a;
-      --up: #338ced;
-      --down: #eb6263;
-    }
+  :root[data-theme="dark"] {
+    color-scheme: dark;
+    --page: #101010;
+    --surface: #191919;
+    --text: #efefef;
+    --muted: #9c9c9c;
+    --grid: #282828;
+    --border: #3a3a3a;
+    --up: #338ced;
+    --down: #eb6263;
   }
   * { box-sizing: border-box; }
   body {
@@ -44,7 +54,7 @@
   :lang(ja) body { font-family: system-ui, "Noto Sans JP", "Yu Gothic", sans-serif; }
   header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; margin-bottom: 12px; }
   h1 { font-size: 18px; margin: 0; }
-  .controls, .stats { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+  .settings, .controls, .stats { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
   .controls { margin-bottom: 16px; }
   select, button {
     font: inherit;
@@ -105,11 +115,14 @@
 <body>
 <header>
   <h1 data-i18n="title">Bitfinex Market Dashboard</h1>
-  <select id="language" data-i18n-label="language" aria-label="Language">
-    <option value="en" lang="en" selected>English</option>
-    <option value="zh-Hant" lang="zh-Hant">繁體中文</option>
-    <option value="ja" lang="ja">日本語</option>
-  </select>
+  <div class="settings">
+    <button id="theme" type="button"></button>
+    <select id="language" data-i18n-label="language" aria-label="Language">
+      <option value="en" lang="en" selected>English</option>
+      <option value="zh-Hant" lang="zh-Hant">繁體中文</option>
+      <option value="ja" lang="ja">日本語</option>
+    </select>
+  </div>
 </header>
 
 <div class="controls">
@@ -176,6 +189,8 @@ const I18N = {
   en: {
     title: 'Bitfinex Market Dashboard',
     language: 'Language',
+    switchToDark: '☾ Dark mode',
+    switchToLight: '☼ Light mode',
     symbol: 'Trading pair',
     frames: 'Candle interval',
     reset: 'Reset zoom',
@@ -212,6 +227,8 @@ const I18N = {
   'zh-Hant': {
     title: 'Bitfinex 行情 Dashboard',
     language: '語言',
+    switchToDark: '☾ 深色模式',
+    switchToLight: '☼ 淺色模式',
     symbol: '交易對',
     frames: 'K 線週期',
     reset: '重設縮放',
@@ -248,6 +265,8 @@ const I18N = {
   ja: {
     title: 'Bitfinex マーケットダッシュボード',
     language: '言語',
+    switchToDark: '☾ ダークモード',
+    switchToLight: '☼ ライトモード',
     symbol: '取引ペア',
     frames: 'ローソク足の時間足',
     reset: 'ズームをリセット',
@@ -334,7 +353,27 @@ function translatePage() {
   if ($('last').textContent === '–') document.title = t('title'); // 有報價後分頁標題改顯示價格
 }
 
+let onThemeChange = () => {};
+
+function showTheme() {
+  const theme = currentTheme();
+  document.documentElement.dataset.theme = theme;
+  // 按鈕顯示按下後會切換到的外觀
+  $('theme').dataset.i18n = theme === 'dark' ? 'switchToLight' : 'switchToDark';
+  $('theme').textContent = t($('theme').dataset.i18n);
+  onThemeChange();
+}
+
+$('theme').onclick = () => {
+  chosenTheme = currentTheme() === 'dark' ? 'light' : 'dark';
+  try {
+    localStorage.setItem(THEME_KEY, chosenTheme);
+  } catch { /* 無法儲存時，選擇只在這次開啟期間有效 */ }
+  showTheme();
+};
+systemDark.addEventListener('change', showTheme);
 $('language').onchange = translatePage;
+showTheme();
 translatePage();
 
 if (!window.LightweightCharts) {
@@ -583,7 +622,7 @@ for (const id of ['exportStart', 'exportEnd']) $(id).onfocus = () => { exportDat
 $('exportCsv').onclick = exportCsv;
 $('tableBox').ontoggle = drawTable;
 chart.subscribeCrosshairMove((p) => { hoveredTime = p.time ?? null; drawReadout(); });
-matchMedia('(prefers-color-scheme: dark)').addEventListener('change', applyTheme);
+onThemeChange = applyTheme;
 
 function applyLanguage() {
   translatePage();
